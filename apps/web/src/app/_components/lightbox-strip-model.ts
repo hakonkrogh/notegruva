@@ -7,7 +7,7 @@ import type { PageEntry } from "./types";
 import { sortPagesInPart } from "@/lib/page-order";
 import { sharedVoiceHeading } from "@/lib/voice-heading";
 import { voiceNameId } from "@/lib/voice-names";
-import { duplicateRoot, type PageVerdict } from "@/lib/page-verdict";
+import { duplicateRoot, waitsForVerdict, type PageVerdict } from "@/lib/page-verdict";
 
 /** One thumbnail in the strip: a page, or a page with its duplicates. */
 export interface RenderedItem {
@@ -228,4 +228,10 @@ export function orderSetPages(
     versionsOf.set(s.duplicateOfId, [...(versionsOf.get(s.duplicateOfId) ?? []), s]);
   }
   return ordered.flatMap((p) => [p, ...(versionsOf.get(p.id) ?? [])]);
+}
+
+/** The pages of a set (`orderSetPages`) a reviewer has left to judge, in the
+ *  order the lightbox walks them. A page still being read is not ready yet. */
+export function pagesToReview(ordered: readonly PageEntry[]): PageEntry[] {
+  return ordered.filter((p) => p.cleanStatus === "done" && waitsForVerdict(p));
 }

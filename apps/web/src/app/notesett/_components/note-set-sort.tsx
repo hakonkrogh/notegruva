@@ -6,6 +6,7 @@ import {
   DEFAULT_NOTE_SET_SORT,
   NOTE_SET_SORT_KEYS,
   NOTE_SET_SORT_LABEL,
+  NOTE_SET_SORT_STORAGE_KEY,
   parseNoteSetSortKey,
   sortNoteSetIds,
   type NoteSetRankInput,
@@ -20,9 +21,6 @@ type NoteSetSortState = {
 }
 
 const NoteSetSortContext = createContext<NoteSetSortState | null>(null)
-
-/** Per browser: the director's last pick. */
-const STORAGE_KEY = "notegruva.home-sort"
 
 /**
  * The order of the home page rows. The server hands over what the order
@@ -39,7 +37,7 @@ export function NoteSetSortProvider({
   const [key, setKeyState] = useState<NoteSetSortKey>(DEFAULT_NOTE_SET_SORT)
   useEffect(() => {
     try {
-      setKeyState(parseNoteSetSortKey(window.localStorage.getItem(STORAGE_KEY)))
+      setKeyState(parseNoteSetSortKey(window.localStorage.getItem(NOTE_SET_SORT_STORAGE_KEY)))
     } catch {
       // Storage blocked: keep the default.
     }
@@ -47,7 +45,7 @@ export function NoteSetSortProvider({
   const setKey = (next: NoteSetSortKey) => {
     setKeyState(next)
     try {
-      window.localStorage.setItem(STORAGE_KEY, next)
+      window.localStorage.setItem(NOTE_SET_SORT_STORAGE_KEY, next)
     } catch {
       // Storage blocked: the pick lasts until reload.
     }

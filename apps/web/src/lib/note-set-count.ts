@@ -14,7 +14,7 @@ import { latestApprovalSql, unreviewedPagesSql } from "@/lib/note-set-review-sql
 import { db } from "@/db/index"
 import { files, ingestBatches, noteSets } from "@/db/schema"
 import { and, count, eq, gt, isNull, ne, or, sql } from "drizzle-orm"
-import { noteSetStatus, parseVoiceSummary, toDate } from "@/lib/note-set-status"
+import { noteSetStatus, statusInputOf } from "@/lib/note-set-status"
 import type { HeaderStats } from "@/app/_components/header-stats-model"
 
 /**
@@ -84,18 +84,6 @@ export async function countSyncedNoteSets(orgId: string): Promise<number> {
   return rows.filter((s) => {
     const batchStatus = batchStatusOf.get(s.id)
     if (batchStatus === "grouped") return false
-    const status = noteSetStatus({
-      pipelineStatus: s.pipelineStatus,
-      fileCount: s.fileCount,
-      collecting: batchStatus === "open" || (s.uploadingUntil != null && s.uploadingUntil.getTime() > now),
-      voiceSummary: parseVoiceSummary(s.voiceSummary),
-      unreviewedPages: s.unreviewedPages,
-      latestApprovalAt: toDate(s.latestApprovalAt),
-      pagesAddedAt: s.pagesAddedAt,
-      latestPageAt: toDate(s.latestPageAt),
-      externalIngestStatus: s.externalIngestStatus,
-      externalIngestedAt: s.externalIngestedAt,
-    })
-    return status === "synced"
+    return noteSetStatus(statusInputOf(s, batchStatus, now)) === "synced"
   }).length
 }

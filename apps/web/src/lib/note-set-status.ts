@@ -145,6 +145,45 @@ export interface NoteSetStatusInput {
   externalIngestedAt: Date | null
 }
 
+/** What a list query reads of a set for its status: its own columns, and the
+ *  counts over its pages (`unreviewedPagesSql`, `latestApprovalSql`). */
+export interface NoteSetStatusRow {
+  pipelineStatus: string
+  fileCount: number
+  uploadingUntil: Date | null
+  voiceSummary: unknown
+  unreviewedPages: number
+  latestApprovalAt: Date | string | null
+  pagesAddedAt: Date | null
+  latestPageAt: Date | string | null
+  externalIngestStatus: NoteSetStatusInput["externalIngestStatus"]
+  externalIngestedAt: Date | null
+}
+
+/**
+ * The status input from a row of a list query. The staging set of an open
+ * batch, or a set the browser is still uploading into, is still collecting
+ * pages; `batchStatus` is that of the batch the set is staging for, if any.
+ */
+export function statusInputOf(
+  row: NoteSetStatusRow,
+  batchStatus: string | undefined,
+  now: number,
+): NoteSetStatusInput {
+  return {
+    pipelineStatus: row.pipelineStatus,
+    fileCount: row.fileCount,
+    collecting: batchStatus === "open" || (row.uploadingUntil != null && row.uploadingUntil.getTime() > now),
+    voiceSummary: parseVoiceSummary(row.voiceSummary),
+    unreviewedPages: row.unreviewedPages,
+    latestApprovalAt: toDate(row.latestApprovalAt),
+    pagesAddedAt: row.pagesAddedAt,
+    latestPageAt: toDate(row.latestPageAt),
+    externalIngestStatus: row.externalIngestStatus,
+    externalIngestedAt: row.externalIngestedAt,
+  }
+}
+
 /**
  * When the set's content last changed under the director: pages added by
  * sorting or a merge (`pagesAddedAt`, which is newer than the moved pages'

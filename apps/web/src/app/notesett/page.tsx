@@ -23,11 +23,8 @@ import {
   noteSetStatusDetail,
   noteSetStatusWarning,
   overviewVoiceCounts,
-  contentChangedAt,
-  parseVoiceSummary,
-  toDate,
+  statusInputOf,
   type NoteSetStatus,
-  type NoteSetStatusInput,
 } from "@/lib/note-set-status"
 import { listPickableSets } from "@/lib/pickable-sets"
 import { ReviewItem } from "./_components/review-item"
@@ -41,7 +38,7 @@ import {
 } from "./_components/note-set-search"
 import type { FilterEntry } from "./_components/status-filter"
 import { noteSetSearchText } from "@/lib/note-set-search"
-import type { NoteSetRankInput } from "@/lib/note-set-ranking"
+import { rankInputOf, type NoteSetRankInput } from "@/lib/note-set-ranking"
 import { NoteSetSortChips, NoteSetSortProvider } from "./_components/note-set-sort"
 import { BulkSync } from "./_components/bulk-sync"
 import { readOrgBulkRun } from "@/lib/external/bulk-sync"
@@ -157,25 +154,10 @@ export default async function NoteSettPage() {
     }
   }
 
-  // Where each set stands in the workflow (lib/note-set-status.ts). The
-  // staging set of an open batch, or a set the browser is still uploading
-  // into, is still collecting pages.
+  // Where each set stands in the workflow (lib/note-set-status.ts).
   const now = Date.now()
   const sets = rows.map((s) => {
-    const input: NoteSetStatusInput = {
-      pipelineStatus: s.pipelineStatus,
-      fileCount: s.fileCount,
-      collecting:
-        stagingOf.get(s.id)?.status === "open" ||
-        (s.uploadingUntil != null && s.uploadingUntil.getTime() > now),
-      voiceSummary: parseVoiceSummary(s.voiceSummary),
-      unreviewedPages: s.unreviewedPages,
-      latestApprovalAt: toDate(s.latestApprovalAt),
-      pagesAddedAt: s.pagesAddedAt,
-      latestPageAt: toDate(s.latestPageAt),
-      externalIngestStatus: s.externalIngestStatus,
-      externalIngestedAt: s.externalIngestedAt,
-    }
+    const input = statusInputOf(s, stagingOf.get(s.id)?.status, now)
     const status = noteSetStatus(input)
     return {
       ...s,
@@ -225,22 +207,9 @@ export default async function NoteSettPage() {
   // What the home page's search box matches, per set (lib/note-set-search.ts).
   const searchTexts = Object.fromEntries(sets.map((s) => [s.id, noteSetSearchText(s)]))
 
-  // What the row order needs per set (lib/note-set-ranking.ts). `group` keeps
-  // the sets in work first, then the ones uploading, then the published ones,
-  // in every order the chips pick, so the list reads top down like the
-  // workflow and shift-click ranges follow it.
-  const groupOf = (s: (typeof sets)[number]) => (s.status === "syncing" ? 1 : s.status === "synced" ? 2 : 0)
+  // What the row order needs per set (lib/note-set-ranking.ts).
   const ranks: Record<string, NoteSetRankInput> = Object.fromEntries(
-    settled.map((s) => [
-      s.id,
-      {
-        status: s.status,
-        ...overviewVoiceCounts(s.input.voiceSummary),
-        fileCount: s.fileCount,
-        changedAt: (contentChangedAt(s.pagesAddedAt, s.input.latestPageAt) ?? s.createdAt).getTime(),
-        group: groupOf(s),
-      },
-    ]),
+    settled.map((s) => [s.id, rankInputOf(s.input, s.status, s.createdAt)]),
   )
 
   const rowItems = (items: typeof sets) =>

@@ -1,3 +1,5 @@
+import { DISPLAY_WIDTH } from "@/lib/image-edit-geometry"
+
 /**
  * Image links for the browser (docs/spec/architecture.md, *Page images*).
  *
@@ -36,6 +38,27 @@ export function pageImageSrc(
   variant: "preview" | "display" | "cleaned" | "raw",
 ): string {
   return page.images?.[variant] ?? fileImageUrl(page.id, variant, page.updatedAt)
+}
+
+/**
+ * What a page drawn large asks for: the screen-size copy, never the full scan.
+ * That is several MB and, on a tablet, about 64 MB once decoded
+ * (docs/spec/architecture.md, *Page images*). The lightbox and everything that
+ * loads a page ahead of it use this, so the image is a cache hit.
+ */
+export function largePageSources(page: { id: string; updatedAt?: number | null; images?: PageImageLinks }): {
+  src: string
+  srcSet: string
+  sizes: string
+} {
+  const display = pageImageSrc(page, "display")
+  return {
+    src: display,
+    srcSet: `${pageImageSrc(page, "preview")} 600w, ${display} ${DISPLAY_WIDTH}w`,
+    // On a phone or small tablet the page fills the width; on a larger
+    // screen its frame is at most 900 px wide.
+    sizes: "(max-width: 900px) 100vw, 900px",
+  }
 }
 
 /**

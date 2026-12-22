@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { countPageReview, reviewProgress, nextVerdict, pageVerdict, verdictColumns, versionVerdict, reviewDone, withPageVerdict } from "./page-verdict.js"
+import { countPageReview, reviewProgress, nextVerdict, pageVerdict, verdictColumns, versionVerdict, waitsForVerdict, withPageVerdict } from "./page-verdict.js"
 
 const none = {
   ignoredAt: null,
@@ -101,19 +101,25 @@ describe("versionVerdict", () => {
   })
 })
 
-describe("reviewDone", () => {
-  it("is done when every page has a verdict, whichever it is", () => {
-    expect(reviewDone(["approved", "rescan", "ignored"])).toBe(true)
-    expect(reviewDone([])).toBe(true)
+describe("waitsForVerdict", () => {
+  const page = { ignoredAt: null, rescanRequestedAt: null, pageApprovedAt: null, pageCategory: "instrument" }
+  const at = "2026-12-22T10:00:00.000Z"
+
+  it("waits for a page in use with no verdict, in a voice or not", () => {
+    expect(waitsForVerdict(page)).toBe(true)
+    expect(waitsForVerdict({ ...page, pageCategory: null })).toBe(true)
+    expect(waitsForVerdict({ ...page, pageCategory: "score" })).toBe(true)
   })
 
-  it("is open while a page has none", () => {
-    expect(reviewDone(["approved", null, "ignored"])).toBe(false)
-    expect(reviewDone([null])).toBe(false)
+  it("does not wait for a page with one, whichever it is", () => {
+    expect(waitsForVerdict({ ...page, pageApprovedAt: at })).toBe(false)
+    expect(waitsForVerdict({ ...page, rescanRequestedAt: at })).toBe(false)
+    expect(waitsForVerdict({ ...page, ignoredAt: at })).toBe(false)
   })
 
-  it("does not wait for pages still processing", () => {
-    expect(reviewDone(["approved", "not-ready"])).toBe(true)
-    expect(reviewDone(["not-ready", null])).toBe(false)
+  it("does not wait for the cover, the overview or an older version", () => {
+    expect(waitsForVerdict({ ...page, pageCategory: "cover" })).toBe(false)
+    expect(waitsForVerdict({ ...page, pageCategory: "overview" })).toBe(false)
+    expect(waitsForVerdict({ ...page, duplicateOfId: "other" })).toBe(false)
   })
 })

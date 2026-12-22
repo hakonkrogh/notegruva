@@ -7,7 +7,7 @@ import { sortPagesInPart } from "@/lib/page-order";
 import { useRouter } from "next/navigation";
 import { Button, Flex, Text } from "@radix-ui/themes";
 import { Lightbox } from "@/app/_components/lightbox";
-import { useLightboxFocus } from "@/app/_components/use-lightbox-focus";
+import { useFirstPageToReview, useLightboxFocus } from "@/app/_components/use-lightbox-focus";
 import type { VoiceRename } from "@/app/_components/voice-name-editor";
 import { PageThumbnail } from "@/app/_components/page-thumbnail";
 import type { PageEntry } from "@/app/_components/types";
@@ -502,7 +502,7 @@ export function CategoryView({
   filter = "all",
   onShowAll,
 }: CategoryViewProps) {
-  const lightbox = useLightboxFocus(stripPages);
+  const lightbox = useLightboxFocus(stripPages, useFirstPageToReview(stripPages));
   const summary = useMemo(
     () =>
       summaryProp ??

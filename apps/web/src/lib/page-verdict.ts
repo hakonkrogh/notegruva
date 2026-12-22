@@ -82,12 +82,19 @@ export function nextVerdict(
 }
 
 /**
- * Whether the review is done: no page is left without a verdict. "not-ready"
- * is a page still being processed, which cannot be reviewed, so it does not
- * keep the review open. The lightbox says "Alle sider er vurdert" then.
+ * Whether the review waits for a verdict on this page at all. The cover and the
+ * overview can have one, but a set is reviewed without it
+ * (`unreviewedPagesSql` in lib/note-set-review-sql.ts is the same rule).
  */
-export function reviewDone(verdicts: ReadonlyArray<PageVerdict | null | "not-ready">): boolean {
-  return !verdicts.includes(null)
+export function countsInReview(page: { pageCategory?: string | null }): boolean {
+  return page.pageCategory !== "cover" && page.pageCategory !== "overview"
+}
+
+/** A page of the set that waits for a verdict: in use, and with none yet. */
+export function waitsForVerdict(
+  page: PageVerdictFields & { duplicateOfId?: string | null; pageCategory?: string | null },
+): boolean {
+  return !page.duplicateOfId && countsInReview(page) && pageVerdict(page) === null
 }
 
 /**
@@ -201,9 +208,7 @@ export function reviewFacts(
     if (p.pageApprovedAt && (latest === null || new Date(p.pageApprovedAt) > new Date(latest))) {
       latest = p.pageApprovedAt
     }
-    if (p.duplicateOfId) continue
-    if (p.pageCategory === "cover" || p.pageCategory === "overview") continue
-    if (pageVerdict(p) === null) unreviewedPages++
+    if (waitsForVerdict(p)) unreviewedPages++
   }
   return { unreviewedPages, latestApprovalAt: latest === null ? null : new Date(latest) }
 }

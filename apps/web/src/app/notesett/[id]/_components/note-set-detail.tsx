@@ -65,6 +65,8 @@ import { useNoteSetState } from "./use-note-set-state";
 import { applyPatches } from "@/app/_components/save-queue";
 import { afterSaves, useSaveView } from "@/app/_components/use-save-queue";
 import { LightboxSavesContext } from "@/app/_components/lightbox-saves";
+import { NextSetContext, useNextSetOffer } from "@/app/_components/use-next-set";
+import { NextSetLink } from "@/app/_components/next-set-link";
 import { createId } from "@/lib/ids";
 import { markRescanPages, withoutPages } from "./set-view-patches";
 import {
@@ -615,13 +617,15 @@ export function NoteSetDetail({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [uploadInFlight]);
 
+  const mayLeave = useCallback(
+    () => !uploadInFlight || window.confirm(LEAVE_WHILE_UPLOADING_WARNING),
+    [uploadInFlight],
+  );
   const guardBackNavigation = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
-      if (uploadInFlight && !window.confirm(LEAVE_WHILE_UPLOADING_WARNING)) {
-        e.preventDefault();
-      }
+      if (!mayLeave()) e.preventDefault();
     },
-    [uploadInFlight],
+    [mayLeave],
   );
 
   // Tell the server uploads are in flight so the note-set pipeline (Phase 2)
@@ -663,6 +667,10 @@ export function NoteSetDetail({
     initialProgress: noteSet.externalIngestProgress,
     initialSessionCapturedAt: sessionCapturedAt,
   });
+
+  // "Neste notesett" in the header and in every lightbox over this page.
+  const nextSet = useNextSetOffer(noteSet.id, mayLeave);
+  const renewNextSet = nextSet.renew;
 
   const pipelineDone = effectiveStatus === "done";
   const heroTitle = noteSetMeta?.title ?? noteSet.title;
@@ -852,6 +860,8 @@ export function NoteSetDetail({
             setLastMove({ targetId: result.targetId, count: result.moved, isNew: target.kind === "new" });
             // This set is analyzed again without the pages; poll until it settles.
             startPipelinePolling("deduping");
+            // The pages may have gone to the set that is up next.
+            renewNextSet();
           },
         });
         return;
@@ -875,7 +885,7 @@ export function NoteSetDetail({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- leavesEveryPage reads this render's pages
-    [noteSet.id, router, startPipelinePolling, saveInBackground, topLevelIds.join(",")],
+    [noteSet.id, router, startPipelinePolling, saveInBackground, renewNextSet, topLevelIds.join(",")],
   );
 
   const moveSelectedToNew = useCallback(async () => {
@@ -1029,6 +1039,7 @@ export function NoteSetDetail({
   return (
     <BackgroundSavesContext.Provider value={backgroundSaves}>
     <LightboxSavesContext.Provider value={lightboxSaves}>
+    <NextSetContext.Provider value={nextSet}>
     <TextGatherProvider
       enabled={canGather && canMovePages}
       onSet={noteSet.id}
@@ -1063,14 +1074,17 @@ export function NoteSetDetail({
         {hasContent && (
           <>
             <Flex align="center" justify="between" gap="3" wrap="wrap">
-              <Link
-                href="/notesett"
-                className="editorial-eyebrow"
-                style={{ textDecoration: "none" }}
-                onClick={guardBackNavigation}
-              >
-                ← Notesett
-              </Link>
+              <Flex gap="4" align="center">
+                <Link
+                  href="/notesett"
+                  className="editorial-eyebrow"
+                  style={{ textDecoration: "none" }}
+                  onClick={guardBackNavigation}
+                >
+                  ← Notesett
+                </Link>
+                <NextSetLink offer={nextSet} />
+              </Flex>
               <Flex gap="2" align="center" wrap="wrap">
                 {/* The next step. On a phone this pins to the bottom of the
                     screen and a button that cannot be used yet is left out
@@ -1488,6 +1502,7 @@ export function NoteSetDetail({
       />
     </FileDropzone>
     </TextGatherProvider>
+    </NextSetContext.Provider>
     </LightboxSavesContext.Provider>
     </BackgroundSavesContext.Provider>
   );

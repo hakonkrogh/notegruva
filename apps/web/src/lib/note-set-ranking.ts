@@ -18,7 +18,7 @@
  * Pure and client-safe: the browser re-sorts on a chip click with no round trip.
  */
 
-import type { NoteSetStatus } from "./note-set-status"
+import { contentChangedAt, overviewVoiceCounts, type NoteSetStatus, type NoteSetStatusInput } from "./note-set-status"
 
 export type NoteSetSortKey = "closest" | "pages" | "newest"
 
@@ -46,6 +46,25 @@ export interface NoteSetRankInput {
    *  the sections apart. Absent means 0. */
   group?: number
 }
+
+/**
+ * What the order needs, from what the set's status is made of. `group` keeps
+ * the sets in work first, then the ones uploading, then the published ones, in
+ * every order the chips pick, so the list reads top down like the workflow and
+ * shift-click ranges follow it.
+ */
+export function rankInputOf(input: NoteSetStatusInput, status: NoteSetStatus, createdAt: Date): NoteSetRankInput {
+  return {
+    status,
+    ...overviewVoiceCounts(input.voiceSummary),
+    fileCount: input.fileCount,
+    changedAt: (contentChangedAt(input.pagesAddedAt, input.latestPageAt) ?? createdAt).getTime(),
+    group: status === "syncing" ? 1 : status === "synced" ? 2 : 0,
+  }
+}
+
+/** Per browser: the order the member picked last on the home page. */
+export const NOTE_SET_SORT_STORAGE_KEY = "notegruva.home-sort"
 
 /**
  * Order for `closest`: lower comes first. A set with no overview page goes

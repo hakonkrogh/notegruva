@@ -82,16 +82,17 @@ const onOlderVersion = async (page) => (await page.getByText(/Duplikat av/).coun
 {
   // A verdict on every page, from the last one back to the first.
   const page = await open("lightbox--set-on-page-with-versions");
-  for (const expected of ["trumpet-new", "loose", "trombone", "horn", "overview"]) {
+  for (const expected of ["trumpet-new", "loose", "trombone"]) {
     ok(`on ${expected}`, (await on(page)) === `on ${expected}`, await on(page));
     await press(page, "Enter", 300);
     ok(`no pill after ${expected}: a page is left`, (await pill(page)) === 0);
     await press(page, "a");
   }
-  ok("on the first page", (await on(page)) === "on cover", await on(page));
+  ok("on the first voice", (await on(page)) === "on horn", await on(page));
   await press(page, "Enter", 300);
+  // The cover and the overview are before it, and need no verdict.
   ok("the last verdict shows \"Alle sider er vurdert\"", (await pill(page)) === 1);
-  ok("and stays on the page", (await on(page)) === "on cover", await on(page));
+  ok("and stays on the page", (await on(page)) === "on horn", await on(page));
   await page.waitForTimeout(3200);
   ok("the pill fades by itself", (await pill(page)) === 0);
   await press(page, "Enter", 300);

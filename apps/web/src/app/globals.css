@@ -333,6 +333,20 @@ body {
   font-weight: 500;
 }
 
+/* A button in the look of the link beside it ("← Notesett"). */
+.next-set-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.next-set-link:disabled {
+  cursor: default;
+}
+
 .editorial-title {
   font-family: var(--heading-font-family);
   font-weight: 400;
@@ -568,6 +582,21 @@ body {
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* The same pill when it stays, with "Neste notesett" in it. */
+@keyframes review-done-offer {
+  0% {
+    transform: translateY(-8px) scale(0.9);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(0) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
   }
 }
 

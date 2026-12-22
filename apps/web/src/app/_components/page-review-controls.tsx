@@ -10,6 +10,8 @@
  */
 import type { ReactNode } from "react";
 import { Flex, Text } from "@radix-ui/themes";
+import { NoteSpinner } from "@/app/_components/note-spinner";
+import type { NextSetOffer } from "@/app/_components/use-next-set";
 import { ScannerIcon } from "@/app/notesett/[id]/_components/rescan-control";
 import type { PageVerdict, VerdictKey } from "@/lib/page-verdict";
 import { NAME_MARK_SIZE } from "@/app/_components/page-edge-model";
@@ -369,12 +371,20 @@ export const REVIEW_DONE_TOAST_MS = 2600;
  * (`underHeader`), and on a phone on its side it covers the name for a
  * moment. Keyed per verdict by the caller, so each one plays from the start;
  * `onDone` fires when it has faded.
+ *
+ * With an `offer` it stays, with the way to the next set in it, or to the list
+ * when no set is left (docs/use-cases.md, *From set to set*).
  */
 export function ReviewDoneToast({
   onDone,
   underHeader,
+  offer = null,
+  keyHint = false,
 }: {
   onDone?: () => void;
+  offer?: Pick<NextSetOffer, "next" | "busy" | "failed" | "go"> | null;
+  /** → goes to the next set now: the reviewer is on the last page. */
+  keyHint?: boolean;
   /** Touch layout: the voice's name sits top left there, so the pill goes in
    *  the middle, under the header. */
   underHeader?: boolean;
@@ -383,14 +393,16 @@ export function ReviewDoneToast({
     <div
       role="status"
       aria-live="polite"
-      onAnimationEnd={onDone}
+      onAnimationEnd={offer ? undefined : onDone}
+      // The lightbox closes on a click beside the page.
+      onClick={(e) => e.stopPropagation()}
       style={{
         position: "fixed",
         ...(underHeader
           ? { top: 52, left: 8, right: 8, width: "fit-content", marginInline: "auto" }
           : { top: "var(--space-4)", left: "var(--space-4)" }),
         zIndex: 1001,
-        pointerEvents: "none",
+        pointerEvents: offer ? "auto" : "none",
         display: "inline-flex",
         alignItems: "center",
         gap: 8,
@@ -399,7 +411,7 @@ export function ReviewDoneToast({
         maxWidth: underHeader
           ? "calc(100vw - 16px)"
           : "calc(100vw - 2 * var(--space-4) - 80px - var(--space-3))",
-        padding: underHeader ? "6px 14px" : "10px 18px",
+        padding: offer ? "5px 5px 5px 16px" : underHeader ? "6px 14px" : "10px 18px",
         borderRadius: 999,
         background: VERDICT_LOOK.approved.color,
         color: "white",
@@ -407,12 +419,59 @@ export function ReviewDoneToast({
         fontWeight: 600,
         whiteSpace: "nowrap",
         boxShadow: "0 6px 20px rgba(0, 0, 0, 0.55)",
-        animation: `review-done-toast ${REVIEW_DONE_TOAST_MS}ms ease-out forwards`,
+        animation: offer
+          ? "review-done-offer 260ms ease-out"
+          : `review-done-toast ${REVIEW_DONE_TOAST_MS}ms ease-out forwards`,
       }}
     >
       <span aria-hidden="true">✓</span>
-      Alle sider er vurdert
+      {offer?.next === null ? "Ingen flere sett å gå gjennom" : "Alle sider er vurdert"}
+      {offer && (
+        <button
+          type="button"
+          onClick={() => offer.go("replace")}
+          disabled={offer.busy}
+          title={offer.next?.title}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            minWidth: 0,
+            height: 34,
+            marginLeft: 6,
+            padding: "0 14px",
+            border: "none",
+            borderRadius: 999,
+            background: "rgba(0, 0, 0, 0.28)",
+            color: "white",
+            fontFamily: "inherit",
+            letterSpacing: "inherit",
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: offer.busy ? "default" : "pointer",
+          }}
+        >
+          <NextSetLabel offer={offer} />
+          {offer.busy ? (
+            <NoteSpinner size={16} label="Åpner" />
+          ) : keyHint && offer.next !== null ? (
+            <Kbd>→</Kbd>
+          ) : null}
+        </button>
+      )}
     </div>
+  );
+}
+
+/** "Neste notesett: Loch Lomond", with the title cut when it does not fit. */
+function NextSetLabel({ offer }: { offer: Pick<NextSetOffer, "next" | "failed"> }) {
+  if (offer.next === null) return <>Til notesettene</>;
+  if (offer.failed) return <>Fant ikke neste notesett. Prøv igjen</>;
+  if (offer.next === undefined) return <>Neste notesett</>;
+  return (
+    <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, maxWidth: 320 }}>
+      Neste notesett: {offer.next.title}
+    </span>
   );
 }
 

@@ -396,7 +396,9 @@ once, taken back, a failed save; the stub fails when `window.__failSwaps` is set
 answers after `window.__swapAnswerMs`), `lightbox/voice-list-check.mjs` (the voice list beside the page),
 `lightbox/save-queue-check.mjs` (the save queue with a slow, silent or refusing
 "server", `window.__stubServer`: story `save-queue--two-sets`; a new `.stories.tsx` file
-needs a restart of the harness), `lightbox/text-gather-check.mjs` (tapping a line of text to gather pages, stories
+needs a restart of the harness), `lightbox/next-set-check.mjs` (from set to set, story
+`next-set--from-set-to-set`: a played `/api/notesett/next` and router; an argument names a
+folder for its screenshots), `lightbox/text-gather-check.mjs` (tapping a line of text to gather pages, stories
 `text-gather--on-set` and `text-gather--in-staging`; a fake scan whose id is
 "Title--Part--Edge" prints those three texts) and
 `lightbox/gesture-check.mjs` (touch). Two things to know before writing a check against
@@ -423,7 +425,7 @@ buttons with their keys, strip marks) lives in `page-review-controls.tsx`, and
 `page-review-controls--keys` drives Enter / N / I through the real `nextVerdict` rule
 with `--act 'key:Enter' 'key:n' …`; `page-review-controls--toast` shows the "Alle sider er
 vurdert" pill (add `'wait:400'` to `--act`, it animates in). Keep the review rules pure in
-`lib/page-verdict.ts` (`nextVerdict`, `versionVerdict`, `reviewDone`) so vitest proves
+`lib/page-verdict.ts` (`nextVerdict`, `versionVerdict`, `waitsForVerdict`) so vitest proves
 them. The one-page layout and a verdict landing on the page (the lightbox stays on it: a
 verdict never moves it) can be shot with the lightbox harness below: `--act 'wait:1500' 'key:Enter' 'wait:900'`
 on `lightbox--gallery` (seen 2026-11-05; run it at 1400, 1024 and 390 wide, and note the

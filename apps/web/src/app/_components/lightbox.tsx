@@ -35,8 +35,7 @@ import {
 } from "@/app/notesett/[id]/actions";
 import { errorMessage } from "@/lib/error-message";
 import { isSelectKey, SELECT_KEY_LABEL, selectedCountText, type LightboxSelection } from "./lightbox-selection";
-import { editableImageUrl, fallBackToImageRoute, fileImageUrl, pageImageSrc } from "@/lib/file-image";
-import { DISPLAY_WIDTH } from "@/lib/image-edit-geometry";
+import { editableImageUrl, fallBackToImageRoute, fileImageUrl, largePageSources, pageImageSrc } from "@/lib/file-image";
 import type { VoiceHeadingParts } from "@/lib/voice-heading";
 import { LightboxTitle, type VoiceRename } from "@/app/_components/voice-name-editor";
 import { useRouter } from "next/navigation";
@@ -73,7 +72,7 @@ import { pickVersion, prunePicks, undoPick, type VersionPicks } from "@/app/_com
 import {
   nextVerdict,
   pageVerdict,
-  reviewDone,
+  countsInReview,
   reviewProgress,
   versionVerdict,
   withPageVerdict,
@@ -105,6 +104,8 @@ import { TextGatherMarks } from "@/app/_components/text-gather-marks";
 import { tappedLine } from "@/app/_components/text-gather-model";
 import { TextGatherPanel } from "@/app/_components/text-gather-panel";
 import { useTextGather, type TextGather } from "@/app/_components/use-text-gather";
+import { PREPARE_AT } from "@/app/_components/next-set-model";
+import { useNextSet } from "@/app/_components/use-next-set";
 
 /** How far from a line of text a finger may land, in pixels. */
 const FINGER_REACH_PX = 14;
@@ -990,19 +991,11 @@ function pageImageSources(
   // Signed links straight to the bucket when the page data has them
   // (docs/spec/architecture.md, *Page images*); the image route otherwise,
   // and as the fallback when a link fails.
-  const preview = pageImageSrc(page, "preview");
-  const display = pageImageSrc(page, "display");
   return {
     routeSrc: fileImageUrl(page.id, "display", v),
     routeZoomSrc: fileImageUrl(page.id, "cleaned", v),
-    // The screen-size copy, never the full scan: that is several MB and, on a
-    // tablet, about 64 MB once decoded (docs/spec/architecture.md, *Page images*).
-    src: display,
-    srcSet: `${preview} 600w, ${display} ${DISPLAY_WIDTH}w`,
-    // On a phone or small tablet the page fills the width; on a larger
-    // screen its frame is at most 900 px wide.
-    sizes: "(max-width: 900px) 100vw, 900px",
-    placeholder: preview,
+    ...largePageSources(page),
+    placeholder: pageImageSrc(page, "preview"),
     zoomSrc: pageImageSrc(page, "cleaned"),
   };
 }
@@ -2232,8 +2225,12 @@ export function Lightbox({
       ? ("not-ready" as const)
       : versionVerdict(verdictOf(used), verdictOf(it.page), true);
   });
-  const pageLeft = doneToast !== null && !reviewDone(pageVerdicts);
-  const progress = reviewProgress(pageVerdicts);
+  // The same pages as the set's status waits for: the cover and the overview
+  // need no verdict, and a page still being read ("not-ready") cannot get one.
+  const counted = pageVerdicts.filter((_, i) => countsInReview(items[i].page));
+  const waiting = counted.filter((v) => v === null).length;
+  const pageLeft = doneToast !== null && waiting > 0;
+  const progress = reviewProgress(counted);
   useEffect(() => {
     if (pageLeft) setDoneToast(null);
   }, [pageLeft]);
@@ -2241,6 +2238,27 @@ export function Lightbox({
   const afterVerdictKey = useCallback((verdict: PageVerdict | null) => {
     setDoneToast(verdict === null ? null : Date.now());
   }, []);
+
+  // "Neste notesett" (docs/use-cases.md, *From set to set*). The pill offers it,
+  // and on the last page → and D take it. The next set is made ready while the
+  // last pages are reviewed, never for someone who only looks at a set that is
+  // reviewed already.
+  const nextSet = useNextSet();
+  const reviewing = waiting > 0 || doneToast !== null;
+  useEffect(() => {
+    if (reviewing && waiting <= PREPARE_AT) nextSet?.prepare();
+  }, [reviewing, waiting, nextSet]);
+  const pastLastPage =
+    nextSet !== null && nextPageIdx === null && waiting === 0
+      ? () => {
+          // Without a verdict in this sitting there is no pill yet. It comes
+          // first, so a look through the pages does not end in another set.
+          if (doneToast === null) setDoneToast(Date.now());
+          else if (nextSet.next !== null) nextSet.go("replace");
+        }
+      : null;
+  const pastLastPageRef = useRef(pastLastPage);
+  pastLastPageRef.current = pastLastPage;
 
   /** Give `variant` its verdict (null clears it): shown at once, saved in
    *  the background, put back if the save fails. `useInstead` is the version
@@ -2527,6 +2545,9 @@ export function Lightbox({
         navigate(prevPageIdx);
       } else if (move === "right" && nextPageIdx !== null) {
         navigate(nextPageIdx);
+      } else if (move === "right") {
+        // A key held down to run through the pages stops at the last one.
+        if (!e.repeat && !panelOpen) pastLastPageRef.current?.();
       } else if (
         move === "down" &&
         focusedItem &&
@@ -2573,8 +2594,10 @@ export function Lightbox({
   // the lightbox is open. Portaling to document.body below keeps the lightbox
   // itself outside the inert subtree.
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  // Before the paint: from one set to the next, the set's page must not flash
+  // between the two lightboxes.
+  useLayoutEffect(() => setPortalTarget(document.body), []);
   useEffect(() => {
-    setPortalTarget(document.body);
     const shell = document.querySelector<HTMLElement>(".page-shell");
     if (!shell) return;
     shell.inert = true;
@@ -2883,8 +2906,10 @@ export function Lightbox({
 
             {doneToast !== null && !pageLeft && (
               <ReviewDoneToast
-                key={doneToast}
+                key={nextSet ? "offer" : doneToast}
                 underHeader={touch && !short}
+                offer={nextSet}
+                keyHint={!touch && nextPageIdx === null}
                 onDone={() =>
                   setDoneToast((t) => (t === doneToast ? null : t))
                 }
@@ -2963,8 +2988,15 @@ export function Lightbox({
               {arrows && (
                 <SideArrow
                   direction="next"
-                  disabled={nextPageIdx === null}
-                  onClick={() => nextPageIdx !== null && navigate(nextPageIdx)}
+                  disabled={
+                    nextPageIdx === null &&
+                    (pastLastPage === null || nextSet?.next === null)
+                  }
+                  onClick={() =>
+                    nextPageIdx !== null
+                      ? navigate(nextPageIdx)
+                      : pastLastPage?.()
+                  }
                 />
               )}
             </Flex>
