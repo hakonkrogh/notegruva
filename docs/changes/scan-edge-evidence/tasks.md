@@ -1,0 +1,3 @@
+- [ ] Exercise both text orientations on all four edges with a real OCR engine.
+- [ ] Test flat cuts, adjacent ink, multiple edges, timeouts and duplicate ranking.
+- [ ] Replay known cuts and a held-out group of uploads. Record synthetic cases separately.
